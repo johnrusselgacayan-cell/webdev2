@@ -1,0 +1,107 @@
+
+{
+  "info": {
+    "name": "WEBDEV2 Midterm - Product Catalog API",
+    "description": "Postman collection for Product Catalog and Category Management API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "GET Categories",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8081/api/categories"
+      }
+    },
+    {
+      "name": "POST Category",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Electronics\",\"description\":\"Electronic products and accessories\"}"
+        },
+        "url": "http://localhost:8081/api/categories"
+      }
+    },
+    {
+      "name": "GET Category by ID",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8081/api/categories/1"
+      }
+    },
+    {
+      "name": "DELETE Category",
+      "request": {
+        "method": "DELETE",
+        "url": "http://localhost:8081/api/categories/1"
+      }
+    },
+    {
+      "name": "GET Products",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8081/api/products"
+      }
+    },
+    {
+      "name": "POST Product",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Wireless Mouse\",\"sku\":\"PROD-101\",\"price\":599.00,\"stockQuantity\":25,\"categoryId\":1}"
+        },
+        "url": "http://localhost:8081/api/products"
+      }
+    },
+    {
+      "name": "GET Product by ID",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8081/api/products/1"
+      }
+    },
+    {
+      "name": "Invalid Product",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"A\",\"sku\":\"prod-102\",\"price\":0,\"stockQuantity\":-5,\"categoryId\":1}"
+        },
+        "url": "http://localhost:8081/api/products"
+      }
+    },
+    {
+      "name": "Missing Product",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8081/api/products/999"
+      }
+    },
+    {
+      "name": "Duplicate Category",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Electronics\",\"description\":\"Duplicate category test\"}"
+        },
+        "url": "http://localhost:8081/api/categories"
+      }
+    },
+    {
+      "name": "Paginated Products",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8081/api/products?page=0&size=5&sort=id,asc"
+      }
+    }
+  ]
+}
