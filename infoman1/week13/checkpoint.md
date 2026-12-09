@@ -71,28 +71,29 @@ The application provides GET endpoints for members, tools, locations, and borrow
 
 ## 6. Evidence
 
-Evidence to collect and store in `week13/evidence/`:
+Database evidence is stored in `week13/evidence/`:
 
-- Schema inspection using `SHOW CREATE TABLE`.
-- Table row counts.
-- Successful `SELECT * FROM v_borrowing_report`.
-- View result before and after a base-table update.
-- Duplicate primary key rejection.
-- Invalid foreign key rejection.
-- Application GET request showing database records.
+- `schema-inspection.txt` - SHOW CREATE TABLE output for all seven tables.
+- `row-counts.txt` - Record count verification for all seven tables.
+- `view-results.txt` - Successful SELECT from `v_borrowing_report`.
+- `view-update-test.txt` - View reflects a base-table update and restoration.
+- `duplicate-key-test.txt` - Duplicate primary key rejected (Error 1062).
+- `foreign-key-test.txt` - Invalid foreign key rejected (Error 1452).
+- `constraint-tests.sql` - SQL statements used for constraint testing.
 
-Existing WEBDEV2 evidence is stored separately under:
+Application evidence is stored separately under:
 
 `webdev2\docs\week13\evidence\`
 
+The application GET evidence must be verified separately because the application currently uses `toolshare_prelim`, not `toolshare_week13_test`.
 ## 7. Known Issues and Limitations
 
-- The INFOMAN1 project folder is not currently a Git repository.
-- The WEBDEV2 application uses `toolshare_prelim`, not `toolshare_week13_test`.
-- The reported database version is `26.7.0`. Confirm with the instructor whether this satisfies the required MySQL version.
-- Application write operations are outside this Week 13 checkpoint.
-
-## 8. Change Log
+- The original INFOMAN1 working folder is separate from the WEBDEV2 Git repository.
+- The Week 13 deliverables are included in the shared WEBDEV2 repository under `infoman1/week13/`.
+- The WEBDEV2 repository uses the `week13` branch for this submission.
+- The WEBDEV2 application currently uses `toolshare_prelim`, while the reproducible Week 13 SQL scripts use `toolshare_week13_test`.
+- The reported database server version is `26.7.0`. Confirm with the instructor whether it satisfies the required MySQL version.
+- Application write operations are outside this Week 13 checkpoint.## 8. Change Log
 
 - Created seven related database tables.
 - Added primary keys and foreign keys.
