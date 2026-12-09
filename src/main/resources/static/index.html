@@ -1,0 +1,62 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ToolShare Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <header>
+        <h1>ToolShare</h1>
+        <p>Community Tool Borrowing System</p>
+    </header>
+
+    <main>
+        <section class="summary">
+            <div class="summary-card">
+                <h2 id="member-count">0</h2>
+                <p>Total Members</p>
+            </div>
+
+            <div class="summary-card">
+                <h2 id="tool-count">0</h2>
+                <p>Total Tools</p>
+            </div>
+
+            <div class="summary-card">
+                <h2 id="borrowing-count">0</h2>
+                <p>Total Borrowings</p>
+            </div>
+        </section>
+
+        <section>
+            <h2>Members</h2>
+            <p id="member-status" role="status">Loading members...</p>
+            <div id="member-list" class="data-grid"></div>
+            <div id="member-details" class="details"></div>
+        </section>
+
+        <section>
+            <h2>Tools</h2>
+            <p id="tool-status" role="status">Loading tools...</p>
+            <div id="tool-list" class="data-grid"></div>
+            <div id="tool-details" class="details"></div>
+        </section>
+
+        <section>
+            <h2>Borrowing Records</h2>
+            <p id="borrowing-status" role="status">Loading borrowings...</p>
+            <div id="borrowing-list" class="data-grid"></div>
+        </section>
+    </main>
+
+    <footer>
+        <p>ToolShare Database System | WebDev2</p>
+    </footer>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
