@@ -2,14 +2,18 @@ package com.acel.webdev2.security;
 
 import com.acel.webdev2.config.SecurityConfiguration;
 import com.acel.webdev2.controller.AuthenticationController;
+import com.acel.webdev2.controller.HealthController;
+import com.acel.webdev2.controller.TaskRestController;
 import com.acel.webdev2.controller.toolshare.MemberCertificationController;
 import com.acel.webdev2.controller.toolshare.ToolShareController;
 import com.acel.webdev2.exception.GlobalExceptionHandler;
+import com.acel.webdev2.model.Task;
 import com.acel.webdev2.model.toolshare.Member;
 import com.acel.webdev2.repository.toolshare.BorrowingRepository;
 import com.acel.webdev2.repository.toolshare.MemberRepository;
 import com.acel.webdev2.repository.toolshare.StorageLocationRepository;
 import com.acel.webdev2.repository.toolshare.ToolRepository;
+import com.acel.webdev2.service.TaskService;
 import com.acel.webdev2.service.toolshare.MemberCertificationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -18,7 +22,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -49,7 +56,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {
         ToolShareController.class,
         MemberCertificationController.class,
-        AuthenticationController.class
+        AuthenticationController.class,
+        TaskRestController.class,
+        HealthController.class
 })
 @Import({SecurityConfiguration.class, GlobalExceptionHandler.class})
 class SecurityAuthorizationTest {
@@ -86,6 +95,12 @@ class SecurityAuthorizationTest {
 
     @MockitoBean
     private MemberCertificationService certificationService;
+
+    @MockitoBean
+    private TaskService taskService;
+
+    @MockitoBean
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void anonymousProtectedApiReadReturnsJson401() throws Exception {
@@ -239,6 +254,64 @@ class SecurityAuthorizationTest {
                         .value("The change conflicts with existing related records."))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("database constraint detail"))));
+    }
+
+    @Test
+    @WithMockUser(username = "reader-test", roles = "READER")
+    void taskListReturnsPaginatedFilteredResult() throws Exception {
+        Task task = new Task(7L, "Prepare release", "Packaged smoke test", false);
+        when(taskService.findAll(0, 10, "id", "asc", false))
+                .thenReturn(new PageImpl<>(java.util.List.of(task), PageRequest.of(0, 10), 1));
+
+        mockMvc.perform(get("/api/tasks")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .param("sort", "id")
+                        .param("direction", "asc")
+                        .param("completed", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(7))
+                .andExpect(jsonPath("$.number").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true));
+    }
+
+    @Test
+    @WithMockUser(username = "reader-test", roles = "READER")
+    void taskListRejectsUnsupportedSortField() throws Exception {
+        when(taskService.findAll(0, 20, "password", "asc", null))
+                .thenThrow(new IllegalArgumentException("Unsupported task sort field."));
+
+        mockMvc.perform(get("/api/tasks").param("sort", "password"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Unsupported task sort field."));
+    }
+
+    @Test
+    void livenessEndpointDoesNotRequireAuthentication() throws Exception {
+        mockMvc.perform(get("/api/health/live"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
+    void readinessChecksDatabaseWithoutExposingFailureDetails() throws Exception {
+        when(jdbcTemplate.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
+        mockMvc.perform(get("/api/health/ready"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+
+        doThrow(new org.springframework.dao.DataAccessResourceFailureException(
+                "private database connection detail"))
+                .when(jdbcTemplate).queryForObject("SELECT 1", Integer.class);
+        mockMvc.perform(get("/api/health/ready"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value("DOWN"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("private database connection detail"))));
     }
 
     @Test

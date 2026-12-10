@@ -2,7 +2,7 @@
 # Week 11 - Task Tracker REST API
 
 ## Base URL
-http://localhost:8082/api/tasks
+http://localhost:8080/api/tasks
 
 ## 1. Get All Tasks
 GET /api/tasks
@@ -55,6 +55,25 @@ DELETE /api/tasks/{id}
 Success: 204 No Content
 Not Found: 404
 
+The Task Tracker stores tasks in the MySQL `webdev2_task` table. List requests accept
+`page` (zero-based), `size` (clamped to 1–100), `sort` (`id`, `title`, or
+`completed`), `direction` (`asc` or `desc`), and optional `completed` (`true` or
+`false`). Invalid sort fields or directions return `400`.
+
+The list response is a stable JSON object:
+
+```json
+{
+  "content": [],
+  "number": 0,
+  "size": 20,
+  "totalElements": 0,
+  "totalPages": 0,
+  "first": true,
+  "last": true
+}
+```
+
 ## Error Response
 {
   "status": 400,
@@ -97,6 +116,7 @@ The ToolShare tables use manually assigned primary keys (the schema has no `AUTO
 | `DELETE /tools/{id}` | — | `204` empty body | `404`, `409` if borrowing history references the tool |
 | `GET /locations` | — | `200` JSON array of `{ "locationCode", "description" }` | `500` |
 | `GET /certifications` | — | `200` JSON array of `{ "certificationId", "name" }` | `500` |
+| `GET /borrowings` | — | `200` JSON array with composite `id` (`memberId`, `toolId`, `borrowDate`) and `returnDate` | `500` |
 
 `PUT` replaces all mutable fields listed for the resource; no `PATCH` endpoint is advertised. The browser builds the whole mutable representation for `PUT`. Relationship IDs are selected from the current API results, stored as the `<select>` value, and submitted as IDs rather than display labels.
 
@@ -152,3 +172,20 @@ Protected ToolShare and Task APIs return JSON `401` for anonymous callers. READE
 The CSRF token is session-bound and is fetched again after login. Logout invalidates the session; the login page requests a fresh token before another login. No CORS configuration is enabled because the UI and API are same-origin.
 
 Configure local fictional accounts through `APP_READER_USERNAME`, `APP_READER_PASSWORD`, `APP_MANAGER_USERNAME`, and `APP_MANAGER_PASSWORD`. Passwords are checked for a 12–72 UTF-8-byte range and encoded with BCrypt before being placed in the in-memory `UserDetailsService`. These are local test accounts, not a persistent production identity store; do not commit or share the environment values.
+
+---
+
+# Week 17 - Release and Health
+
+The vanilla-JS frontend and API are served from the same origin. The browser uses a relative API base (`/api/toolshare`); no `localhost` backend URL or cross-origin credentialed CORS rule is required in a deployment.
+
+| Method and path | Access | Result |
+|---|---|---|
+| `GET /api/health/live` | Public | `200` JSON `{ "status": "UP" }` when the process responds; no database check |
+| `GET /api/health/ready` | Public | `200` JSON `{ "status": "UP" }` after `SELECT 1`; `503` JSON `{ "status": "DOWN" }` if MySQL is unavailable |
+
+The readiness endpoint returns no connection details. It is not proof of CRUD, view permissions, transaction rollback, or correct data. Those require the database/UAT checks in [`docs/week17/uat.md`](docs/week17/uat.md).
+
+`GET /api/tasks` applies database-backed filtering, sorting, and pagination to `webdev2_task`. The response contains the `content` array and stable page metadata described above. Reads require READER or MANAGER; mutations require MANAGER and a session CSRF token. Task create bodies accept title, description, and completion state; the server generates the task ID.
+
+The database view `v_borrowing_report` is installed for read-only SQL reporting and uses `SQL SECURITY INVOKER`. It is not a separate HTTP endpoint; the dashboard's `GET /api/toolshare/borrowings` response is the borrowing-list API.

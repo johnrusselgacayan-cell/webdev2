@@ -56,6 +56,14 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(404, ex.getMessage(), null));
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public org.springframework.http.ResponseEntity<ErrorResponse> handleInvalidQuery(
+            IllegalArgumentException ex) {
+        return org.springframework.http.ResponseEntity
+                .badRequest()
+                .body(new ErrorResponse(400, ex.getMessage(), null));
+    }
+
     @ExceptionHandler(Exception.class)
     public org.springframework.http.ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
 

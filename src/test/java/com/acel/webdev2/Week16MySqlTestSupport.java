@@ -10,6 +10,8 @@ public final class Week16MySqlTestSupport {
 
     private static final Pattern TEST_DATABASE_URL =
             Pattern.compile("^jdbc:mysql://[^/]+/([^?;]+)(?:[?;].*)?$");
+    private static final String READER_TEST_PASSWORD = "Reader-test-" + UUID.randomUUID();
+    private static final String MANAGER_TEST_PASSWORD = "Manager-test-" + UUID.randomUUID();
 
     private Week16MySqlTestSupport() {
     }
@@ -19,9 +21,9 @@ public final class Week16MySqlTestSupport {
         registry.add("spring.datasource.username", () -> required("WEEK16_TEST_DB_USERNAME"));
         registry.add("spring.datasource.password", () -> required("WEEK16_TEST_DB_PASSWORD"));
         registry.add("app.security.reader.username", () -> "week16-reader-test");
-        registry.add("app.security.reader.password", () -> "Reader-test-" + UUID.randomUUID());
+        registry.add("app.security.reader.password", () -> READER_TEST_PASSWORD);
         registry.add("app.security.manager.username", () -> "week16-manager-test");
-        registry.add("app.security.manager.password", () -> "Manager-test-" + UUID.randomUUID());
+        registry.add("app.security.manager.password", () -> MANAGER_TEST_PASSWORD);
     }
 
     static String requiredTestDatabaseUrl() {

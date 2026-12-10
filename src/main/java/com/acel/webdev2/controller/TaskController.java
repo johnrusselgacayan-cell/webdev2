@@ -53,7 +53,8 @@ public class TaskController {
             return "task-form";
         }
 
-        taskService.save(task);
+        taskService.save(new Task(
+                null, task.getTitle(), task.getDescription(), task.isCompleted()));
 
         return "redirect:/tasks";
     }

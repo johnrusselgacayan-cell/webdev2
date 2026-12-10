@@ -105,7 +105,8 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(
                                 "/login.html", "/css/**", "/js/**", "/favicon.ico",
-                                "/api/auth/csrf", "/api/auth/login").permitAll()
+                                "/api/auth/csrf", "/api/auth/login",
+                                "/api/health/live", "/api/health/ready").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
                         .requestMatchers(HttpMethod.GET,

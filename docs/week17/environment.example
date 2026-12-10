@@ -1,0 +1,21 @@
+# Placeholder names only. Supply actual values through a private environment manager.
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=toolshare_week17_release
+DB_USERNAME=
+DB_PASSWORD=
+PORT=8080
+
+APP_READER_USERNAME=
+APP_READER_PASSWORD=
+APP_MANAGER_USERNAME=
+APP_MANAGER_PASSWORD=
+
+# Use false only for local HTTP. The prod Spring profile forces Secure cookies.
+SESSION_COOKIE_SECURE=false
+
+# These are for integration tests only; the test code rejects other schema names.
+WEEK16_MYSQL_IT=false
+WEEK16_TEST_DB_URL=jdbc:mysql://127.0.0.1:3306/toolshare_week16_test
+WEEK16_TEST_DB_USERNAME=
+WEEK16_TEST_DB_PASSWORD=

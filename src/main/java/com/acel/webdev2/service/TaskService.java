@@ -9,10 +9,12 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class TaskService {
 
+    private static final Set<String> SORT_FIELDS = Set.of("id", "title", "completed");
     private final TaskRepository taskRepository;
 
     public TaskService(TaskRepository taskRepository) {
@@ -20,7 +22,7 @@ public class TaskService {
     }
 
     public List<Task> findAll() {
-        return taskRepository.findAll();
+        return taskRepository.findAll(Sort.by(Sort.Direction.ASC, "id"));
     }
 
     public Optional<Task> findById(Long id) {
@@ -45,6 +47,13 @@ public class TaskService {
                               String sort, String direction,
                               Boolean completed) {
 
+        if (!SORT_FIELDS.contains(sort)) {
+            throw new IllegalArgumentException("Unsupported task sort field.");
+        }
+        if (!"asc".equalsIgnoreCase(direction) && !"desc".equalsIgnoreCase(direction)) {
+            throw new IllegalArgumentException("Task sort direction must be asc or desc.");
+        }
+
         int safeSize = Math.min(Math.max(size, 1), 100);
         int safePage = Math.max(page, 0);
 
@@ -55,6 +64,8 @@ public class TaskService {
         Pageable pageable = PageRequest.of(
             safePage, safeSize, Sort.by(dir, sort));
 
-        return taskRepository.findAll(pageable, completed);
+        return completed == null
+                ? taskRepository.findAll(pageable)
+                : taskRepository.findAllByCompleted(completed, pageable);
     }
 }

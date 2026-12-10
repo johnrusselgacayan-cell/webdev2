@@ -2,11 +2,11 @@
 package com.acel.webdev2.controller;
 
 import com.acel.webdev2.dto.CreateTaskRequest;
+import com.acel.webdev2.dto.PageResponse;
 import com.acel.webdev2.model.Task;
 import com.acel.webdev2.service.TaskService;
 
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -22,14 +22,15 @@ public class TaskRestController {
     }
 
     @GetMapping
-    public Page<Task> getAllTasks(
+    public PageResponse<Task> getAllTasks(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "id") String sort,
             @RequestParam(defaultValue = "asc") String direction,
             @RequestParam(required = false) Boolean completed) {
 
-        return taskService.findAll(page, size, sort, direction, completed);
+        return PageResponse.from(
+                taskService.findAll(page, size, sort, direction, completed));
     }
 
     @GetMapping("/{id}")
