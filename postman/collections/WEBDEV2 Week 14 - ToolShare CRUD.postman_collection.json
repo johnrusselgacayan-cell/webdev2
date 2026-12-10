@@ -1,0 +1,164 @@
+{
+  "info": {
+    "_postman_id": "f83d9a74-1b57-4f71-93f6-50c6b4c24614",
+    "name": "WEBDEV2 Week 14 - ToolShare CRUD",
+    "description": "Set the IDs and valid relationship codes in collection variables before running. Requests that create records use manually assigned IDs from the current MySQL schema. The failure workflow request is intentionally invalid and must leave no member row.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api/toolshare" },
+    { "key": "memberId", "value": "90101" },
+    { "key": "missingMemberId", "value": "99999901" },
+    { "key": "borrowedMemberId", "value": "SET_TO_MEMBER_WITH_BORROWING_HISTORY" },
+    { "key": "toolId", "value": "90101" },
+    { "key": "missingToolId", "value": "99999901" },
+    { "key": "borrowedToolId", "value": "SET_TO_TOOL_WITH_BORROWING_HISTORY" },
+    { "key": "locationCode", "value": "SET_TO_EXISTING_LOCATION_CODE" },
+    { "key": "certificationId", "value": "SET_TO_EXISTING_CERTIFICATION_ID" },
+    { "key": "workflowMemberId", "value": "90102" },
+    { "key": "rollbackMemberId", "value": "90103" },
+    { "key": "invalidCertificationId", "value": "99999999" }
+  ],
+  "item": [
+    {
+      "name": "List members",
+      "request": { "method": "GET", "url": "{{baseUrl}}/members" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('returns members', function () { pm.response.to.have.status(200); });"] } }]
+    },
+    {
+      "name": "List tools",
+      "request": { "method": "GET", "url": "{{baseUrl}}/tools" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('returns tools', function () { pm.response.to.have.status(200); });"] } }]
+    },
+    {
+      "name": "List storage locations",
+      "request": { "method": "GET", "url": "{{baseUrl}}/locations" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('returns current location choices', function () { pm.response.to.have.status(200); });"] } }]
+    },
+    {
+      "name": "List certifications",
+      "request": { "method": "GET", "url": "{{baseUrl}}/certifications" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('returns current certification choices', function () { pm.response.to.have.status(200); });"] } }]
+    },
+    {
+      "name": "Create member (direct CRUD API)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"memberId\": {{memberId}},\n  \"name\": \"Week 14 API Member\",\n  \"phone\": \"555-0101\",\n  \"membershipStartDate\": \"2026-12-10\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/members"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('creates member', function () { pm.response.to.have.status(201); });"] } }]
+    },
+    {
+      "name": "Update member (complete PUT representation)",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Week 14 API Member Updated\",\n  \"phone\": \"555-0111\",\n  \"membershipStartDate\": \"2026-12-10\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/members/{{memberId}}"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('updates member', function () { pm.response.to.have.status(200); });"] } }]
+    },
+    {
+      "name": "Reject invalid member",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"memberId\": 0,\n  \"name\": \" \",\n  \"phone\": \"\",\n  \"membershipStartDate\": null\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/members"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('rejects invalid member with field errors', function () {", "  pm.response.to.have.status(400);", "  pm.expect(pm.response.json().errors).to.be.an('array');", "});"] } }]
+    },
+    {
+      "name": "Get missing member",
+      "request": { "method": "GET", "url": "{{baseUrl}}/members/{{missingMemberId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('missing member is 404', function () { pm.response.to.have.status(404); });"] } }]
+    },
+    {
+      "name": "Reject duplicate member ID",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"memberId\": {{memberId}},\n  \"name\": \"Duplicate\",\n  \"phone\": \"555-0102\",\n  \"membershipStartDate\": \"2026-12-10\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/members"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('duplicate member returns conflict', function () { pm.response.to.have.status(409); });"] } }]
+    },
+    {
+      "name": "Delete member without borrowing history",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/members/{{memberId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('delete returns empty 204', function () { pm.response.to.have.status(204); pm.expect(pm.response.text()).to.eql(''); });"] } }]
+    },
+    {
+      "name": "Reject deletion of referenced member",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/members/{{borrowedMemberId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('referenced member is protected', function () { pm.response.to.have.status(409); });"] } }]
+    },
+    {
+      "name": "Create tool",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"toolId\": {{toolId}},\n  \"name\": \"Week 14 Drill\",\n  \"category\": \"Power\",\n  \"purchaseDate\": \"2026-12-10\",\n  \"locationCode\": \"{{locationCode}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/tools"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('creates tool', function () { pm.response.to.have.status(201); });"] } }]
+    },
+    {
+      "name": "Update tool (complete PUT representation)",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Week 14 Drill Updated\",\n  \"category\": \"Power\",\n  \"purchaseDate\": \"2026-12-10\",\n  \"locationCode\": \"{{locationCode}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/tools/{{toolId}}"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('updates tool', function () { pm.response.to.have.status(200); });"] } }]
+    },
+    {
+      "name": "Reject tool with unknown location",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"toolId\": 99999902,\n  \"name\": \"Bad Reference\",\n  \"category\": \"Power\",\n  \"purchaseDate\": \"2026-12-10\",\n  \"locationCode\": \"NO_SUCH_LOCATION\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/tools"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('unknown location returns 400', function () { pm.response.to.have.status(400); });"] } }]
+    },
+    {
+      "name": "Get missing tool",
+      "request": { "method": "GET", "url": "{{baseUrl}}/tools/{{missingToolId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('missing tool is 404', function () { pm.response.to.have.status(404); });"] } }]
+    },
+    {
+      "name": "Delete tool without borrowing history",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/tools/{{toolId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('delete returns empty 204', function () { pm.response.to.have.status(204); pm.expect(pm.response.text()).to.eql(''); });"] } }]
+    },
+    {
+      "name": "Reject deletion of referenced tool",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/tools/{{borrowedToolId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('referenced tool is protected', function () { pm.response.to.have.status(409); });"] } }]
+    },
+    {
+      "name": "Atomic registration success",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"memberId\": {{workflowMemberId}},\n  \"name\": \"Week 14 Workflow Member\",\n  \"phone\": \"555-0103\",\n  \"membershipStartDate\": \"2026-12-10\",\n  \"certificationId\": {{certificationId}},\n  \"completionDate\": \"2026-12-10\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/register-member-certification"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('workflow commits', function () { pm.response.to.have.status(201); });"] } }]
+    },
+    {
+      "name": "Atomic registration failure (verify rollback in MySQL)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"memberId\": {{rollbackMemberId}},\n  \"name\": \"Week 14 Rollback Check\",\n  \"phone\": \"555-0104\",\n  \"membershipStartDate\": \"2026-12-10\",\n  \"certificationId\": {{invalidCertificationId}},\n  \"completionDate\": \"2026-12-10\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/register-member-certification"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('invalid certification conflicts', function () { pm.response.to.have.status(409); });"] } }]
+    }
+  ]
+}

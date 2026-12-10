@@ -67,3 +67,69 @@ Not Found: 404
     }
   ]
 }
+
+---
+
+# Week 14 - ToolShare CRUD and Workflow API
+
+Base URL: `http://localhost:8080/api/toolshare`
+
+The ToolShare tables use manually assigned primary keys (the schema has no `AUTO_INCREMENT`). Therefore create requests include `memberId` or `toolId`; the browser does not send IDs that the server generates. The path ID is authoritative for updates and is not included in an update body.
+
+## Members
+
+| Method and path | Request | Success | Errors |
+|---|---|---|---|
+| `GET /members` | — | `200` JSON array | `500` |
+| `GET /members/{id}` | — | `200` member | `404` |
+| `POST /members` | `{ "memberId": 901, "name": "A. Member", "phone": "555-0101", "membershipStartDate": "2026-12-10" }` | `201` member JSON | `400` field validation, `409` duplicate ID |
+| `PUT /members/{id}` | `{ "name": "A. Member", "phone": "555-0101", "membershipStartDate": "2026-12-10" }` | `200` complete mutable member representation | `400` validation, `404` |
+| `DELETE /members/{id}` | — | `204` empty body | `404`, `409` if borrowing history references the member |
+
+## Tools and reference choices
+
+| Method and path | Request | Success | Errors |
+|---|---|---|---|
+| `GET /tools` | — | `200` JSON array | `500` |
+| `GET /tools/{id}` | — | `200` tool | `404` |
+| `POST /tools` | `{ "toolId": 901, "name": "Drill", "category": "Power", "purchaseDate": "2026-12-10", "locationCode": "LOCKER-A" }` | `201` tool JSON | `400` validation or unknown location, `409` duplicate ID |
+| `PUT /tools/{id}` | `{ "name": "Drill", "category": "Power", "purchaseDate": "2026-12-10", "locationCode": "LOCKER-A" }` | `200` complete mutable tool representation | `400` validation or unknown location, `404` |
+| `DELETE /tools/{id}` | — | `204` empty body | `404`, `409` if borrowing history references the tool |
+| `GET /locations` | — | `200` JSON array of `{ "locationCode", "description" }` | `500` |
+| `GET /certifications` | — | `200` JSON array of `{ "certificationId", "name" }` | `500` |
+
+`PUT` replaces all mutable fields listed for the resource; no `PATCH` endpoint is advertised. The browser builds the whole mutable representation for `PUT`. Relationship IDs are selected from the current API results, stored as the `<select>` value, and submitted as IDs rather than display labels.
+
+## Atomic member-certification workflow
+
+`POST /register-member-certification` is the browser's member-create operation. It inserts the member and certification assignment in a single service-level transaction. It accepts one JSON object:
+
+```json
+{
+  "memberId": 902,
+  "name": "B. Member",
+  "phone": "555-0102",
+  "membershipStartDate": "2026-12-10",
+  "certificationId": 3,
+  "completionDate": "2026-12-10"
+}
+```
+
+Success is `201` with a confirmation message. Bean-validation failures return `400`; a duplicate member or invalid certification foreign key returns `409`. A failure in the second insert must roll back the first insert. To verify that path against MySQL, use a fresh `memberId`, submit an invalid positive certification ID, then query `member` and `membercertification` for that ID; both counts must be zero. Do not retry with a used ID.
+
+## Error contract
+
+Validation uses the Week 11 error envelope:
+
+```json
+{
+  "status": 400,
+  "message": "Validation failed",
+  "timestamp": "2026-12-10T10:00:00",
+  "errors": [
+    { "field": "name", "message": "must not be blank" }
+  ]
+}
+```
+
+Other handled errors return `status` and a user-safe `message`; database implementation details and stack traces are not sent to the browser. `204` has no body. See [`postman/collections/WEBDEV2 Week 14 - ToolShare CRUD.postman_collection.json`](postman/collections/WEBDEV2%20Week%2014%20-%20ToolShare%20CRUD.postman_collection.json) for runnable requests and expected status assertions.
