@@ -30,6 +30,71 @@ header p {
     opacity: 0.9;
 }
 
+.account-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+}
+
+.account-controls p {
+    margin: 0;
+}
+
+.account-controls #auth-status {
+    flex-basis: 100%;
+    text-align: right;
+}
+
+.account-controls a {
+    color: white;
+    font-weight: 700;
+}
+
+.auth-panel {
+    width: min(440px, 92%);
+    margin: 10vh auto;
+    padding: 28px;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+}
+
+.auth-panel h1 {
+    color: #176b45;
+    margin-bottom: 18px;
+}
+
+.auth-panel form {
+    display: grid;
+    gap: 14px;
+}
+
+.auth-panel label {
+    display: grid;
+    gap: 5px;
+    font-weight: 700;
+}
+
+.auth-panel input {
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 1px solid #aebbb2;
+    border-radius: 5px;
+    font: inherit;
+}
+
+.auth-panel input:focus {
+    outline: 3px solid #a9d8bd;
+    border-color: #176b45;
+}
+
+.auth-status {
+    min-height: 1.5em;
+    color: #a32121;
+}
+
 main {
     width: 84%;
     max-width: 1200px;
@@ -228,5 +293,13 @@ footer {
         padding: 24px 5%;
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .account-controls {
+        justify-content: flex-start;
+    }
+
+    .account-controls #auth-status {
+        text-align: left;
     }
 }

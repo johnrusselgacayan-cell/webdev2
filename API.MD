@@ -133,3 +133,22 @@ Validation uses the Week 11 error envelope:
 ```
 
 Other handled errors return `status` and a user-safe `message`; database implementation details and stack traces are not sent to the browser. `204` has no body. See [`postman/collections/WEBDEV2 Week 14 - ToolShare CRUD.postman_collection.json`](postman/collections/WEBDEV2%20Week%2014%20-%20ToolShare%20CRUD.postman_collection.json) for runnable requests and expected status assertions.
+
+---
+
+# Week 15 - Authentication and Authorization
+
+The application uses a same-origin session cookie. Spring Security creates the `HttpOnly` session cookie; it is `SameSite=Lax` and should be configured `Secure` when served over HTTPS. The browser never stores passwords or session IDs in local storage.
+
+| Method and path | Access | Request and response |
+|---|---|---|
+| `GET /api/auth/csrf` | Public, safe bootstrap | `200` JSON `{ "headerName", "parameterName", "token" }`; `Cache-Control: no-store` |
+| `POST /api/auth/login` | Public login filter; CSRF required | Form URL-encoded `username` and `password`, plus the CSRF header returned above; `200` JSON on success, `401` JSON on invalid credentials |
+| `GET /api/auth/me` | Authenticated | `200` JSON `{ "username", "roles" }`; no password/hash fields |
+| `POST /api/auth/logout` | Authenticated; CSRF required | CSRF header; `204` after session invalidation and cookie deletion |
+
+Protected ToolShare and Task APIs return JSON `401` for anonymous callers. READER and MANAGER can read; only MANAGER can mutate. An authenticated role denial returns JSON `403`. A missing or invalid CSRF token also returns `403`, with a distinct safe message. All state-changing browser requests use the in-memory token and `credentials: "same-origin"`.
+
+The CSRF token is session-bound and is fetched again after login. Logout invalidates the session; the login page requests a fresh token before another login. No CORS configuration is enabled because the UI and API are same-origin.
+
+Configure local fictional accounts through `APP_READER_USERNAME`, `APP_READER_PASSWORD`, `APP_MANAGER_USERNAME`, and `APP_MANAGER_PASSWORD`. Passwords are checked for a 12–72 UTF-8-byte range and encoded with BCrypt before being placed in the in-memory `UserDetailsService`. These are local test accounts, not a persistent production identity store; do not commit or share the environment values.

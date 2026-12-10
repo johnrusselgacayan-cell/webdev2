@@ -27,17 +27,29 @@ function loadApplication() {
             if (!elements.has(id)) elements.set(id, new FakeElement());
             return elements.get(id);
         },
-        querySelectorAll() { return []; }
+        querySelectorAll(selector) {
+            return selector === ".manager-only"
+                ? [this.getElementById("member-form"), this.getElementById("tool-form")]
+                : [];
+        }
     };
     const context = {
         document,
-        fetch: async () => ({
-            ok: true,
-            status: 200,
-            headers: { get: () => "application/json" },
-            json: async () => [],
-            text: async () => ""
-        }),
+        fetch: async url => {
+            const body = url === "/api/auth/csrf"
+                ? { headerName: "X-CSRF-TOKEN", parameterName: "_csrf", token: "test-token" }
+                : url === "/api/auth/me"
+                    ? { username: "manager-test", roles: ["ROLE_MANAGER"] }
+                    : [];
+            return {
+                ok: true,
+                status: 200,
+                headers: { get: () => "application/json" },
+                json: async () => body,
+                text: async () => ""
+            };
+        },
+        Headers,
         Option: class Option {
             constructor(text, value) {
                 this.text = text;
@@ -54,6 +66,7 @@ function loadApplication() {
 
 test("request returns null for a successful empty 204 response", async () => {
     const app = loadApplication();
+    await app.initializeApplication();
     let jsonCalls = 0;
     app.fetch = async () => ({
         ok: true,
@@ -71,6 +84,7 @@ test("request returns null for a successful empty 204 response", async () => {
 
 test("request preserves structured API errors and status codes", async () => {
     const app = loadApplication();
+    await app.initializeApplication();
     const body = {
         status: 409,
         message: "Cannot delete member: borrowing records exist.",
@@ -89,6 +103,51 @@ test("request preserves structured API errors and status codes", async () => {
         assert.equal(error.details, body);
         return true;
     });
+});
+
+test("mutation request sends the session CSRF header and same-origin credentials", async () => {
+    const app = loadApplication();
+    await app.initializeApplication();
+    let captured;
+    app.fetch = async (url, options) => {
+        captured = { url, options };
+        return {
+            ok: true,
+            status: 201,
+            headers: { get: () => "application/json" },
+            json: async () => ({ memberId: 7 })
+        };
+    };
+
+    await app.request("/members", { method: "POST", body: "{}" });
+
+    assert.equal(captured.url, "/api/toolshare/members");
+    assert.equal(captured.options.credentials, "same-origin");
+    assert.equal(captured.options.headers.get("X-CSRF-TOKEN"), "test-token");
+});
+
+test("reader role hides mutation forms and identifies the current role", async () => {
+    const app = loadApplication();
+    await app.initializeApplication();
+    app.fetch = async url => {
+        const body = url === "/api/auth/csrf"
+            ? { headerName: "X-CSRF-TOKEN", parameterName: "_csrf", token: "reader-token" }
+            : url === "/api/auth/me"
+                ? { username: "reader-test", roles: ["ROLE_READER"] }
+                : [];
+        return {
+            ok: true,
+            status: 200,
+            headers: { get: () => "application/json" },
+            json: async () => body,
+            text: async () => ""
+        };
+    };
+
+    await app.initializeApplication();
+    assert.equal(app.document.getElementById("member-form").hidden, true);
+    assert.equal(app.document.getElementById("tool-form").hidden, true);
+    assert.equal(app.document.getElementById("current-user").textContent, "reader-test (READER)");
 });
 
 test("network failure produces a recoverable, non-server-detail message", async () => {

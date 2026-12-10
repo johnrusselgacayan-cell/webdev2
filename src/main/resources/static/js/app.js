@@ -6,12 +6,32 @@ const state = {
     locations: [],
     certifications: [],
     editingMemberId: null,
-    editingToolId: null
+    editingToolId: null,
+    currentUser: null,
+    csrf: null
 };
 const pendingControlStates = new WeakMap();
 
 async function request(path, options = {}) {
-    const response = await fetch(`${API}${path}`, options);
+    const method = (options.method || "GET").toUpperCase();
+    const headers = new Headers(options.headers || {});
+    if (!headers.has("Accept")) headers.set("Accept", "application/json");
+    if (!["GET", "HEAD", "OPTIONS", "TRACE"].includes(method)) {
+        if (!state.csrf) {
+            const error = new Error("The security token is not ready. Reload and sign in again.");
+            error.status = 403;
+            throw error;
+        }
+        headers.set(state.csrf.headerName, state.csrf.token);
+    }
+
+    const url = path.startsWith("/api/") ? path : `${API}${path}`;
+    const response = await fetch(url, {
+        ...options,
+        method,
+        headers,
+        credentials: "same-origin"
+    });
     const contentType = response.headers.get("content-type") || "";
     const body = response.status === 204
         ? null
@@ -26,6 +46,7 @@ async function request(path, options = {}) {
         const error = new Error(message);
         error.status = response.status;
         error.details = body;
+        if (error.status === 401) showSignInPrompt();
         throw error;
     }
 
@@ -45,11 +66,39 @@ function setMessage(elementId, message) {
 }
 
 function failureMessage(error, resource) {
+    if (error.status === 401) return "Your session expired or is not authenticated. Sign in to continue.";
+    if (error.status === 403) return error.message || "Access denied. Check your role and security token.";
     if (!error.status) return `Unable to reach the server. Your input is still here; check the connection and retry.`;
     if (error.status === 400) return error.message || "Some values need correction.";
     if (error.status === 404) return error.message || `${resource} no longer exists. Reload the list and try again.`;
     if (error.status === 409) return error.message || "This change conflicts with related records.";
     return error.message || `The request failed (${error.status}).`;
+}
+
+function showSignInPrompt() {
+    const status = document.getElementById("auth-status");
+    status.textContent = "Your session is no longer authenticated. Sign in to continue.";
+    document.getElementById("sign-in-link").hidden = false;
+}
+
+function isManager() {
+    return Boolean(state.currentUser
+        && state.currentUser.roles
+        && state.currentUser.roles.includes("ROLE_MANAGER"));
+}
+
+function applyAuthorization() {
+    const manager = isManager();
+    document.querySelectorAll(".manager-only").forEach(control => {
+        control.hidden = !manager;
+    });
+    const roleNames = state.currentUser.roles
+        .map(role => role.replace(/^ROLE_/, ""))
+        .join(", ");
+    document.getElementById("current-user").textContent =
+        `${state.currentUser.username} (${roleNames})`;
+    document.getElementById("auth-status").textContent = "";
+    document.getElementById("sign-in-link").hidden = true;
 }
 
 function clearFieldErrors(form) {
@@ -110,12 +159,14 @@ function renderMembers() {
         addCardLine(card, `Phone: ${member.phone}`);
         addCardLine(card, `Joined: ${member.membershipStartDate}`);
 
-        const actions = makeElement("div", "card-actions");
-        actions.append(
-            makeActionButton("Edit", "button-secondary", () => beginMemberEdit(member)),
-            makeActionButton("Delete", "button-danger", event => deleteMember(member, event.currentTarget))
-        );
-        card.appendChild(actions);
+        if (isManager()) {
+            const actions = makeElement("div", "card-actions");
+            actions.append(
+                makeActionButton("Edit", "button-secondary", () => beginMemberEdit(member)),
+                makeActionButton("Delete", "button-danger", event => deleteMember(member, event.currentTarget))
+            );
+            card.appendChild(actions);
+        }
         list.appendChild(card);
     });
 
@@ -135,12 +186,14 @@ function renderTools() {
         addCardLine(card, `Location: ${tool.locationCode}`);
         addCardLine(card, `Purchased: ${tool.purchaseDate}`);
 
-        const actions = makeElement("div", "card-actions");
-        actions.append(
-            makeActionButton("Edit", "button-secondary", () => beginToolEdit(tool)),
-            makeActionButton("Delete", "button-danger", event => deleteTool(tool, event.currentTarget))
-        );
-        card.appendChild(actions);
+        if (isManager()) {
+            const actions = makeElement("div", "card-actions");
+            actions.append(
+                makeActionButton("Edit", "button-secondary", () => beginToolEdit(tool)),
+                makeActionButton("Delete", "button-danger", event => deleteTool(tool, event.currentTarget))
+            );
+            card.appendChild(actions);
+        }
         list.appendChild(card);
     });
 
@@ -310,6 +363,40 @@ function resetToolForm() {
     document.getElementById("tool-form-heading").textContent = "Add a tool";
     form.querySelector("[type='submit']").textContent = "Create tool";
     document.getElementById("cancel-tool-edit").hidden = true;
+}
+
+async function logout() {
+    const button = document.getElementById("logout");
+    button.disabled = true;
+    try {
+        await request("/api/auth/logout", { method: "POST" });
+        window.location.assign("/login.html");
+    } catch (error) {
+        document.getElementById("auth-status").textContent =
+            failureMessage(error, "Session");
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function initializeApplication() {
+    setMessage("auth-status", "Checking session...");
+    try {
+        state.csrf = await request("/api/auth/csrf");
+        state.currentUser = await request("/api/auth/me");
+        applyAuthorization();
+        await Promise.all([
+            loadMembers(),
+            loadTools(),
+            loadBorrowings(),
+            loadLocations(),
+            loadCertifications()
+        ]);
+    } catch (error) {
+        if (error.status !== 401) {
+            setMessage("auth-status", failureMessage(error, "Session"));
+        }
+    }
 }
 
 function formText(form, name) {
@@ -488,13 +575,8 @@ document.getElementById("member-form").addEventListener("submit", submitMemberFo
 document.getElementById("tool-form").addEventListener("submit", submitToolForm);
 document.getElementById("cancel-member-edit").addEventListener("click", resetMemberForm);
 document.getElementById("cancel-tool-edit").addEventListener("click", resetToolForm);
-document.getElementById("refresh-all").addEventListener("click", () => {
-    loadMembers();
-    loadTools();
-    loadBorrowings();
-    loadLocations();
-    loadCertifications();
-});
+document.getElementById("refresh-all").addEventListener("click", initializeApplication);
+document.getElementById("logout").addEventListener("click", logout);
 
 document.querySelectorAll(".resource-form").forEach(form => {
     form.addEventListener("input", event => {
@@ -504,8 +586,4 @@ document.querySelectorAll(".resource-form").forEach(form => {
     });
 });
 
-loadMembers();
-loadTools();
-loadBorrowings();
-loadLocations();
-loadCertifications();
+initializeApplication();

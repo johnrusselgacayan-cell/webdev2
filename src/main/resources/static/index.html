@@ -12,7 +12,13 @@
             <h1>ToolShare</h1>
             <p>Community Tool Borrowing System</p>
         </div>
-        <button id="refresh-all" class="button-secondary" type="button">Reload data</button>
+        <div class="account-controls">
+            <p id="current-user" aria-live="polite">Checking session...</p>
+            <p id="auth-status" role="status" aria-live="polite"></p>
+            <a id="sign-in-link" href="/login.html" hidden>Sign in</a>
+            <button id="refresh-all" class="button-secondary" type="button">Reload data</button>
+            <button id="logout" type="button">Sign out</button>
+        </div>
     </header>
 
     <main>
@@ -33,7 +39,7 @@
 
         <section aria-labelledby="members-heading">
             <h2 id="members-heading">Members</h2>
-            <form id="member-form" class="resource-form">
+            <form id="member-form" class="resource-form manager-only" hidden>
                 <h3 id="member-form-heading">Register a member</h3>
                 <div class="form-grid">
                     <div class="form-field">
@@ -83,7 +89,7 @@
 
         <section aria-labelledby="tools-heading">
             <h2 id="tools-heading">Tools</h2>
-            <form id="tool-form" class="resource-form">
+            <form id="tool-form" class="resource-form manager-only" hidden>
                 <h3 id="tool-form-heading">Add a tool</h3>
                 <div class="form-grid">
                     <div class="form-field">
