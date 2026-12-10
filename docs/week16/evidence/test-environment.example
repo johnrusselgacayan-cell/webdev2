@@ -1,0 +1,15 @@
+# Copy keys into a private local environment manager; do not commit real values.
+WEEK16_MYSQL_IT=true
+WEEK16_TEST_DB_URL=jdbc:mysql://127.0.0.1:3306/toolshare_week16_test
+WEEK16_TEST_DB_USERNAME=
+WEEK16_TEST_DB_PASSWORD=
+
+# For local browser UAT only (never commit credentials).
+DB_NAME=toolshare_week16_test
+DB_USERNAME=
+DB_PASSWORD=
+APP_READER_USERNAME=
+APP_READER_PASSWORD=
+APP_MANAGER_USERNAME=
+APP_MANAGER_PASSWORD=
+SESSION_COOKIE_SECURE=false
