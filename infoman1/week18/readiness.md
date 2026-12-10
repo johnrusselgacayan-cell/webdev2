@@ -17,8 +17,8 @@ This is the separate ongoing-assessment audit, not an exam answer or substitute 
 
 | Check | Expected proof | Actual status |
 |---|---|---|
-| Repository permission | Anonymous/signed-out viewer can open `finals/infoman1/week18/` and source branch. | Push permission is confirmed; signed-out repository access must be checked after push. |
-| Required files accessible | Open submission, setup, lecture, test matrix, readiness, SQL release and evidence paths. | Present in local branch; remote accessibility pending push verification. |
+| Repository permission | Anonymous/signed-out viewer can open `finals/infoman1/week18/` and source branch. | Push permission is confirmed and the authenticated GitHub listing contains the required paths. Anonymous branch-page and raw-file requests returned 404; public access is NOT VERIFIED. Confirm repository visibility or grant the assessor access before submission. |
+| Required files accessible | Open submission, setup, lecture, test matrix, readiness, SQL release and evidence paths. | GitHub authenticated listing verified the branch files; anonymous access remains unverified because requests returned 404. |
 | Unlisted video | Open the submitted YouTube link while signed out and verify video loads. | NOT READY: no video has been recorded/uploaded and no link exists. |
 | Narration/audio | Listen to the full video while signed out; confirm intelligible narration and no secret exposure. | NOT READY: recording not produced. |
 | Timestamp coverage | Each required walkthrough topic has a real timestamp in `submission.md`. | NOT READY: timestamp index must be filled from the final recording. |
@@ -26,4 +26,4 @@ This is the separate ongoing-assessment audit, not an exam answer or substitute 
 
 ## Release status
 
-The clean Maven build succeeds and the package artifact is recorded in [`evidence/release-build.md`](evidence/release-build.md). Database startup, SQL savepoint, account privilege probes, restore, browser UAT, video, and signed-out video checks remain blocked or pending. Do not mark the handoff ready until those are executed and this file is updated with actual results and links.
+The clean Maven build succeeds and the package artifact is recorded in [`evidence/release-build.md`](evidence/release-build.md). Database startup, SQL savepoint, account privilege probes, restore, browser UAT, video, and signed-out video checks remain blocked or pending. Anonymous repository access is also not verified. Do not mark the handoff ready until those are executed and this file is updated with actual results and links.

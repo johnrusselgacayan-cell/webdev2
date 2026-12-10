@@ -6,6 +6,7 @@
 - Final application branch: `finals`
 - Final application source: `https://github.com/johnrusselgacayan-cell/webdev2/tree/finals`
 - INFOMAN1 final folder: `https://github.com/johnrusselgacayan-cell/webdev2/tree/finals/infoman1/week18`
+- Repository permission check: GitHub page/raw-file requests without authentication returned 404; confirm public visibility or grant the assessor access before submitting.
 - Final commit: use the latest commit shown on the `finals` branch when submitting; include the full SHA if a fixed commit reference is required.
 - Student: enter the assessed student's name.
 - Contributors: state the actual authorized group/contributor list; do not assume contributors.
