@@ -1,196 +1,511 @@
-
 const API = "/api/toolshare";
 
-async function fetchData(endpoint) {
-    const response = await fetch(`${API}${endpoint}`);
+const state = {
+    members: [],
+    tools: [],
+    locations: [],
+    certifications: [],
+    editingMemberId: null,
+    editingToolId: null
+};
+const pendingControlStates = new WeakMap();
+
+async function request(path, options = {}) {
+    const response = await fetch(`${API}${path}`, options);
+    const contentType = response.headers.get("content-type") || "";
+    const body = response.status === 204
+        ? null
+        : contentType.includes("application/json")
+            ? await response.json()
+            : await response.text();
 
     if (!response.ok) {
-        throw new Error(`Request failed: ${response.status}`);
+        const message = typeof body === "object" && body !== null && typeof body.message === "string"
+            ? body.message
+            : `Request failed (${response.status})`;
+        const error = new Error(message);
+        error.status = response.status;
+        error.details = body;
+        throw error;
     }
 
-    return response.json();
+    return body;
 }
 
-function showMessage(elementId, message) {
+function jsonOptions(method, payload) {
+    return {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    };
+}
+
+function setMessage(elementId, message) {
     document.getElementById(elementId).textContent = message;
 }
 
-function createCard(title, lines, buttonText, onClick) {
-    const card = document.createElement("article");
-    card.className = "data-card";
+function failureMessage(error, resource) {
+    if (!error.status) return `Unable to reach the server. Your input is still here; check the connection and retry.`;
+    if (error.status === 400) return error.message || "Some values need correction.";
+    if (error.status === 404) return error.message || `${resource} no longer exists. Reload the list and try again.`;
+    if (error.status === 409) return error.message || "This change conflicts with related records.";
+    return error.message || `The request failed (${error.status}).`;
+}
 
-    const heading = document.createElement("h3");
-    heading.textContent = title;
-    card.appendChild(heading);
+function clearFieldErrors(form) {
+    form.querySelectorAll("[data-error-for]").forEach(error => {
+        error.textContent = "";
+    });
+    form.querySelectorAll("[aria-invalid='true']").forEach(field => {
+        field.removeAttribute("aria-invalid");
+    });
+}
 
-    lines.forEach(line => {
-        const paragraph = document.createElement("p");
-        paragraph.textContent = line;
-        card.appendChild(paragraph);
+function displayFieldErrors(form, error) {
+    const fieldErrors = error.details && Array.isArray(error.details.errors)
+        ? error.details.errors
+        : [];
+
+    fieldErrors.forEach(item => {
+        const message = form.querySelector(`[data-error-for="${CSS.escape(item.field)}"]`);
+        const field = form.elements.namedItem(item.field);
+        if (message) message.textContent = item.message || "Invalid value.";
+        if (field && "setAttribute" in field) field.setAttribute("aria-invalid", "true");
+    });
+}
+
+function showFormError(form, error, resource) {
+    const status = form.querySelector(".form-status");
+    status.textContent = failureMessage(error, resource);
+    displayFieldErrors(form, error);
+}
+
+function makeElement(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+}
+
+function addCardLine(card, text) {
+    card.appendChild(makeElement("p", "", text));
+}
+
+function makeActionButton(text, className, action) {
+    const button = makeElement("button", className, text);
+    button.type = "button";
+    button.addEventListener("click", action);
+    return button;
+}
+
+function renderMembers() {
+    const list = document.getElementById("member-list");
+    list.replaceChildren();
+    document.getElementById("member-count").textContent = state.members.length;
+
+    state.members.forEach(member => {
+        const card = makeElement("article", "data-card");
+        card.appendChild(makeElement("h3", "", member.name));
+        addCardLine(card, `Member ID: ${member.memberId}`);
+        addCardLine(card, `Phone: ${member.phone}`);
+        addCardLine(card, `Joined: ${member.membershipStartDate}`);
+
+        const actions = makeElement("div", "card-actions");
+        actions.append(
+            makeActionButton("Edit", "button-secondary", () => beginMemberEdit(member)),
+            makeActionButton("Delete", "button-danger", event => deleteMember(member, event.currentTarget))
+        );
+        card.appendChild(actions);
+        list.appendChild(card);
     });
 
-    if (buttonText) {
-        const button = document.createElement("button");
-        button.textContent = buttonText;
-        button.addEventListener("click", onClick);
-        card.appendChild(button);
-    }
+    setMessage("member-status", state.members.length ? "" : "No members found.");
+}
 
-    return card;
+function renderTools() {
+    const list = document.getElementById("tool-list");
+    list.replaceChildren();
+    document.getElementById("tool-count").textContent = state.tools.length;
+
+    state.tools.forEach(tool => {
+        const card = makeElement("article", "data-card");
+        card.appendChild(makeElement("h3", "", tool.name));
+        addCardLine(card, `Tool ID: ${tool.toolId}`);
+        addCardLine(card, `Category: ${tool.category}`);
+        addCardLine(card, `Location: ${tool.locationCode}`);
+        addCardLine(card, `Purchased: ${tool.purchaseDate}`);
+
+        const actions = makeElement("div", "card-actions");
+        actions.append(
+            makeActionButton("Edit", "button-secondary", () => beginToolEdit(tool)),
+            makeActionButton("Delete", "button-danger", event => deleteTool(tool, event.currentTarget))
+        );
+        card.appendChild(actions);
+        list.appendChild(card);
+    });
+
+    setMessage("tool-status", state.tools.length ? "" : "No tools found.");
+}
+
+function renderBorrowings(borrowings) {
+    const list = document.getElementById("borrowing-list");
+    list.replaceChildren();
+    document.getElementById("borrowing-count").textContent = borrowings.length;
+
+    borrowings.forEach(record => {
+        const card = makeElement("article", "data-card");
+        card.appendChild(makeElement("h3", "", `Borrowing: Member ${record.id.memberId}`));
+        addCardLine(card, `Tool ID: ${record.id.toolId}`);
+        addCardLine(card, `Borrow date: ${record.id.borrowDate}`);
+        addCardLine(card, `Return date: ${record.returnDate || "Not yet returned"}`);
+        list.appendChild(card);
+    });
+
+    setMessage("borrowing-status", borrowings.length ? "" : "No borrowing records found.");
 }
 
 async function loadMembers() {
-    const list = document.getElementById("member-list");
-    showMessage("member-status", "Loading members...");
-
+    setMessage("member-status", "Loading members...");
     try {
-        const members = await fetchData("/members");
-        document.getElementById("member-count").textContent = members.length;
-        list.replaceChildren();
-
-        if (members.length === 0) {
-            showMessage("member-status", "No members found.");
-            return;
-        }
-
-        showMessage("member-status", "");
-
-        members.forEach(member => {
-            const card = createCard(
-                member.name,
-                [
-                    `Member ID: ${member.memberId}`,
-                    `Phone: ${member.phone}`,
-                    `Joined: ${member.membershipStartDate}`
-                ],
-                "View Details",
-                () => loadMemberDetails(member.memberId)
-            );
-
-            list.appendChild(card);
-        });
+        state.members = await request("/members");
+        renderMembers();
+        return true;
     } catch (error) {
-        showMessage("member-status", "Unable to load members. Please try again.");
-    }
-}
-
-async function loadMemberDetails(id) {
-    const details = document.getElementById("member-details");
-    details.textContent = "Loading member details...";
-
-    try {
-        const member = await fetchData(`/members/${id}`);
-        details.replaceChildren();
-
-        const heading = document.createElement("h3");
-        heading.textContent = member.name;
-
-        const info = document.createElement("p");
-        info.textContent =
-            `Member ID: ${member.memberId} | Phone: ${member.phone} | Joined: ${member.membershipStartDate}`;
-
-        details.append(heading, info);
-    } catch (error) {
-        details.textContent =
-            error.message.includes("404")
-                ? "Member not found."
-                : "Unable to load member details.";
+        setMessage("member-status", failureMessage(error, "Members"));
+        return false;
     }
 }
 
 async function loadTools() {
-    const list = document.getElementById("tool-list");
-    showMessage("tool-status", "Loading tools...");
-
+    setMessage("tool-status", "Loading tools...");
     try {
-        const tools = await fetchData("/tools");
-        document.getElementById("tool-count").textContent = tools.length;
-        list.replaceChildren();
-
-        if (tools.length === 0) {
-            showMessage("tool-status", "No tools found.");
-            return;
-        }
-
-        showMessage("tool-status", "");
-
-        tools.forEach(tool => {
-            const card = createCard(
-                tool.name,
-                [
-                    `Tool ID: ${tool.toolId}`,
-                    `Category: ${tool.category}`,
-                    `Location: ${tool.locationCode}`,
-                    `Purchased: ${tool.purchaseDate}`
-                ],
-                "View Details",
-                () => loadToolDetails(tool.toolId)
-            );
-
-            list.appendChild(card);
-        });
+        state.tools = await request("/tools");
+        renderTools();
+        return true;
     } catch (error) {
-        showMessage("tool-status", "Unable to load tools. Please try again.");
-    }
-}
-
-async function loadToolDetails(id) {
-    const details = document.getElementById("tool-details");
-    details.textContent = "Loading tool details...";
-
-    try {
-        const tool = await fetchData(`/tools/${id}`);
-        details.replaceChildren();
-
-        const heading = document.createElement("h3");
-        heading.textContent = tool.name;
-
-        const info = document.createElement("p");
-        info.textContent =
-            `Tool ID: ${tool.toolId} | Category: ${tool.category} | Location: ${tool.locationCode} | Purchased: ${tool.purchaseDate}`;
-
-        details.append(heading, info);
-    } catch (error) {
-        details.textContent =
-            error.message.includes("404")
-                ? "Tool not found."
-                : "Unable to load tool details.";
+        setMessage("tool-status", failureMessage(error, "Tools"));
+        return false;
     }
 }
 
 async function loadBorrowings() {
-    const list = document.getElementById("borrowing-list");
-    showMessage("borrowing-status", "Loading borrowing records...");
-
+    setMessage("borrowing-status", "Loading borrowing records...");
     try {
-        const borrowings = await fetchData("/borrowings");
-        document.getElementById("borrowing-count").textContent = borrowings.length;
-        list.replaceChildren();
-
-        if (borrowings.length === 0) {
-            showMessage("borrowing-status", "No borrowing records found.");
-            return;
-        }
-
-        showMessage("borrowing-status", "");
-
-        borrowings.forEach(record => {
-            const card = createCard(
-                `Borrowing: Member ${record.id.memberId}`,
-                [
-                    `Tool ID: ${record.id.toolId}`,
-                    `Borrow Date: ${record.id.borrowDate}`,
-                    `Return Date: ${record.returnDate || "Not yet returned"}`
-                ]
-            );
-
-            list.appendChild(card);
-        });
+        const borrowings = await request("/borrowings");
+        renderBorrowings(borrowings);
     } catch (error) {
-        showMessage("borrowing-status", "Unable to load borrowing records.");
+        setMessage("borrowing-status", failureMessage(error, "Borrowing records"));
     }
 }
+
+function setSelectOptions(select, items, valueFor, labelFor, placeholder) {
+    select.replaceChildren(new Option(placeholder, ""));
+    items.forEach(item => {
+        select.add(new Option(labelFor(item), valueFor(item)));
+    });
+}
+
+async function loadLocations() {
+    const select = document.getElementById("tool-location-code");
+    try {
+        state.locations = await request("/locations");
+        select.disabled = false;
+        setSelectOptions(
+            select,
+            state.locations,
+            location => location.locationCode,
+            location => `${location.locationCode} - ${location.description}`,
+            "Choose a storage location"
+        );
+    } catch (error) {
+        select.replaceChildren(new Option("Unable to load locations; reload to retry", ""));
+        select.disabled = true;
+        setMessage("tool-form-status", failureMessage(error, "Storage locations"));
+    }
+}
+
+async function loadCertifications() {
+    const select = document.getElementById("certification-id");
+    try {
+        state.certifications = await request("/certifications");
+        select.disabled = false;
+        setSelectOptions(
+            select,
+            state.certifications,
+            certification => certification.certificationId,
+            certification => `${certification.certificationId} - ${certification.name}`,
+            "Choose a certification"
+        );
+    } catch (error) {
+        select.replaceChildren(new Option("Unable to load certifications; reload to retry", ""));
+        select.disabled = true;
+        setMessage("member-form-status", failureMessage(error, "Certifications"));
+    }
+}
+
+function clearFormStatus(form) {
+    clearFieldErrors(form);
+    form.querySelector(".form-status").textContent = "";
+}
+
+function resetMemberForm() {
+    const form = document.getElementById("member-form");
+    state.editingMemberId = null;
+    form.reset();
+    clearFormStatus(form);
+    document.getElementById("member-id").disabled = false;
+    document.getElementById("certification-id").required = true;
+    document.getElementById("completion-date").required = true;
+    document.getElementById("member-workflow-fields").hidden = false;
+    document.getElementById("completion-date-field").hidden = false;
+    document.getElementById("certification-id").disabled = state.certifications.length === 0;
+    document.getElementById("completion-date").disabled = false;
+    document.getElementById("member-form-heading").textContent = "Register a member";
+    form.querySelector("[type='submit']").textContent = "Register member with certification";
+    document.getElementById("cancel-member-edit").hidden = true;
+}
+
+function beginMemberEdit(member) {
+    const form = document.getElementById("member-form");
+    state.editingMemberId = member.memberId;
+    form.elements.namedItem("memberId").value = member.memberId;
+    form.elements.namedItem("memberId").disabled = true;
+    form.elements.namedItem("name").value = member.name;
+    form.elements.namedItem("phone").value = member.phone;
+    form.elements.namedItem("membershipStartDate").value = member.membershipStartDate;
+    document.getElementById("member-workflow-fields").hidden = true;
+    document.getElementById("completion-date-field").hidden = true;
+    document.getElementById("certification-id").required = false;
+    document.getElementById("completion-date").required = false;
+    document.getElementById("member-form-heading").textContent = `Edit member ${member.memberId}`;
+    form.querySelector("[type='submit']").textContent = "Update member";
+    document.getElementById("cancel-member-edit").hidden = false;
+    clearFormStatus(form);
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function beginToolEdit(tool) {
+    const form = document.getElementById("tool-form");
+    state.editingToolId = tool.toolId;
+    form.elements.namedItem("toolId").value = tool.toolId;
+    form.elements.namedItem("toolId").disabled = true;
+    form.elements.namedItem("name").value = tool.name;
+    form.elements.namedItem("category").value = tool.category;
+    form.elements.namedItem("purchaseDate").value = tool.purchaseDate;
+    form.elements.namedItem("locationCode").value = tool.locationCode;
+    document.getElementById("tool-form-heading").textContent = `Edit tool ${tool.toolId}`;
+    form.querySelector("[type='submit']").textContent = "Update tool";
+    document.getElementById("cancel-tool-edit").hidden = false;
+    clearFormStatus(form);
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function resetToolForm() {
+    const form = document.getElementById("tool-form");
+    state.editingToolId = null;
+    form.reset();
+    clearFormStatus(form);
+    document.getElementById("tool-id").disabled = false;
+    document.getElementById("tool-location-code").disabled = state.locations.length === 0;
+    document.getElementById("tool-form-heading").textContent = "Add a tool";
+    form.querySelector("[type='submit']").textContent = "Create tool";
+    document.getElementById("cancel-tool-edit").hidden = true;
+}
+
+function formText(form, name) {
+    return form.elements.namedItem(name).value.trim();
+}
+
+function dateValue(form, name) {
+    return form.elements.namedItem(name).value;
+}
+
+function validateForm(form, fields) {
+    clearFormStatus(form);
+    const invalid = fields.find(field => !field.value.trim()
+        || (field.type === "number" && Number(field.value) <= 0));
+    if (invalid) {
+        form.querySelector(".form-status").textContent = "Complete all required fields with valid values.";
+        invalid.focus();
+        return false;
+    }
+    return true;
+}
+
+function setPending(form, pending) {
+    form.dataset.pending = pending ? "true" : "false";
+    const submit = form.querySelector("[type='submit']");
+    if (pending) {
+        const controls = Array.from(form.querySelectorAll("input, select, button"));
+        pendingControlStates.set(form, controls.map(control => [control, control.disabled]));
+        controls.forEach(control => {
+            if (!control.hidden) control.disabled = true;
+        });
+    } else {
+        (pendingControlStates.get(form) || []).forEach(([control, wasDisabled]) => {
+            control.disabled = wasDisabled;
+        });
+        pendingControlStates.delete(form);
+    }
+    submit.disabled = pending;
+}
+
+async function submitMemberForm(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (form.dataset.pending === "true") return;
+
+    const idField = form.elements.namedItem("memberId");
+    const nameField = form.elements.namedItem("name");
+    const phoneField = form.elements.namedItem("phone");
+    const dateField = form.elements.namedItem("membershipStartDate");
+    const fields = [idField, nameField, phoneField, dateField];
+    if (state.editingMemberId === null) {
+        fields.push(form.elements.namedItem("certificationId"), form.elements.namedItem("completionDate"));
+    }
+    if (!validateForm(form, fields)) return;
+
+    const payload = {
+        name: formText(form, "name"),
+        phone: formText(form, "phone"),
+        membershipStartDate: dateValue(form, "membershipStartDate")
+    };
+
+    let path;
+    let method;
+    if (state.editingMemberId === null) {
+        payload.memberId = Number(formText(form, "memberId"));
+        payload.certificationId = Number(formText(form, "certificationId"));
+        payload.completionDate = dateValue(form, "completionDate");
+        path = "/register-member-certification";
+        method = "POST";
+    } else {
+        path = `/members/${encodeURIComponent(state.editingMemberId)}`;
+        method = "PUT";
+    }
+
+    let successMessage;
+    setPending(form, true);
+    try {
+        await request(path, jsonOptions(method, payload));
+        successMessage = state.editingMemberId === null
+            ? "Member and certification registered successfully."
+            : "Member updated successfully.";
+        await Promise.all([loadMembers(), loadBorrowings()]);
+    } catch (error) {
+        showFormError(form, error, "Member");
+    } finally {
+        setPending(form, false);
+    }
+    if (successMessage) {
+        resetMemberForm();
+        form.querySelector(".form-status").textContent = successMessage;
+    }
+}
+
+async function submitToolForm(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (form.dataset.pending === "true") return;
+
+    const idField = form.elements.namedItem("toolId");
+    const nameField = form.elements.namedItem("name");
+    const categoryField = form.elements.namedItem("category");
+    const dateField = form.elements.namedItem("purchaseDate");
+    const locationField = form.elements.namedItem("locationCode");
+    if (!validateForm(form, [idField, nameField, categoryField, dateField, locationField])) return;
+
+    const payload = {
+        name: formText(form, "name"),
+        category: formText(form, "category"),
+        purchaseDate: dateValue(form, "purchaseDate"),
+        locationCode: formText(form, "locationCode")
+    };
+    const creating = state.editingToolId === null;
+    let path = "/tools";
+    let method = "POST";
+    if (creating) {
+        payload.toolId = Number(formText(form, "toolId"));
+    } else {
+        path = `/tools/${encodeURIComponent(state.editingToolId)}`;
+        method = "PUT";
+    }
+
+    let successMessage;
+    setPending(form, true);
+    try {
+        await request(path, jsonOptions(method, payload));
+        successMessage = creating
+            ? "Tool created successfully."
+            : "Tool updated successfully.";
+        await loadTools();
+    } catch (error) {
+        showFormError(form, error, "Tool");
+    } finally {
+        setPending(form, false);
+    }
+    if (successMessage) {
+        resetToolForm();
+        form.querySelector(".form-status").textContent = successMessage;
+    }
+}
+
+async function deleteMember(member, button) {
+    if (!window.confirm(`Delete member "${member.name}" (ID ${member.memberId})? Borrowing history will not be deleted.`)) {
+        return;
+    }
+
+    button.disabled = true;
+    try {
+        await request(`/members/${encodeURIComponent(member.memberId)}`, { method: "DELETE" });
+        const [membersLoaded] = await Promise.all([loadMembers(), loadBorrowings()]);
+        if (membersLoaded) setMessage("member-status", `Member ${member.memberId} deleted.`);
+    } catch (error) {
+        setMessage("member-status", failureMessage(error, "Member"));
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function deleteTool(tool, button) {
+    if (!window.confirm(`Delete tool "${tool.name}" (ID ${tool.toolId})? Borrowing history will not be deleted.`)) {
+        return;
+    }
+
+    button.disabled = true;
+    try {
+        await request(`/tools/${encodeURIComponent(tool.toolId)}`, { method: "DELETE" });
+        const toolsLoaded = await loadTools();
+        if (toolsLoaded) setMessage("tool-status", `Tool ${tool.toolId} deleted.`);
+    } catch (error) {
+        setMessage("tool-status", failureMessage(error, "Tool"));
+    } finally {
+        button.disabled = false;
+    }
+}
+
+document.getElementById("member-form").addEventListener("submit", submitMemberForm);
+document.getElementById("tool-form").addEventListener("submit", submitToolForm);
+document.getElementById("cancel-member-edit").addEventListener("click", resetMemberForm);
+document.getElementById("cancel-tool-edit").addEventListener("click", resetToolForm);
+document.getElementById("refresh-all").addEventListener("click", () => {
+    loadMembers();
+    loadTools();
+    loadBorrowings();
+    loadLocations();
+    loadCertifications();
+});
+
+document.querySelectorAll(".resource-form").forEach(form => {
+    form.addEventListener("input", event => {
+        const error = form.querySelector(`[data-error-for="${CSS.escape(event.target.name)}"]`);
+        if (error) error.textContent = "";
+        event.target.removeAttribute("aria-invalid");
+    });
+});
 
 loadMembers();
 loadTools();
 loadBorrowings();
+loadLocations();
+loadCertifications();

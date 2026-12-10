@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,47 +7,128 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-
     <header>
-        <h1>ToolShare</h1>
-        <p>Community Tool Borrowing System</p>
+        <div>
+            <h1>ToolShare</h1>
+            <p>Community Tool Borrowing System</p>
+        </div>
+        <button id="refresh-all" class="button-secondary" type="button">Reload data</button>
     </header>
 
     <main>
-        <section class="summary">
+        <section class="summary" aria-label="Application summary">
             <div class="summary-card">
                 <h2 id="member-count">0</h2>
                 <p>Total Members</p>
             </div>
-
             <div class="summary-card">
                 <h2 id="tool-count">0</h2>
                 <p>Total Tools</p>
             </div>
-
             <div class="summary-card">
                 <h2 id="borrowing-count">0</h2>
                 <p>Total Borrowings</p>
             </div>
         </section>
 
-        <section>
-            <h2>Members</h2>
-            <p id="member-status" role="status">Loading members...</p>
+        <section aria-labelledby="members-heading">
+            <h2 id="members-heading">Members</h2>
+            <form id="member-form" class="resource-form">
+                <h3 id="member-form-heading">Register a member</h3>
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="member-id">Member ID</label>
+                        <input id="member-id" name="memberId" type="number" min="1" step="1" required>
+                        <small class="field-error" data-error-for="memberId"></small>
+                    </div>
+                    <div class="form-field">
+                        <label for="member-name">Name</label>
+                        <input id="member-name" name="name" type="text" maxlength="100" required>
+                        <small class="field-error" data-error-for="name"></small>
+                    </div>
+                    <div class="form-field">
+                        <label for="member-phone">Phone</label>
+                        <input id="member-phone" name="phone" type="tel" maxlength="20" required>
+                        <small class="field-error" data-error-for="phone"></small>
+                    </div>
+                    <div class="form-field">
+                        <label for="membership-start-date">Membership start date</label>
+                        <input id="membership-start-date" name="membershipStartDate" type="date" required>
+                        <small class="field-error" data-error-for="membershipStartDate"></small>
+                    </div>
+                    <div id="member-workflow-fields" class="form-field workflow-field">
+                        <label for="certification-id">Certification for this registration</label>
+                        <select id="certification-id" name="certificationId" required>
+                            <option value="">Loading certifications...</option>
+                        </select>
+                        <small class="field-error" data-error-for="certificationId"></small>
+                    </div>
+                    <div id="completion-date-field" class="form-field workflow-field">
+                        <label for="completion-date">Certification completion date</label>
+                        <input id="completion-date" name="completionDate" type="date" required>
+                        <small class="field-error" data-error-for="completionDate"></small>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="submit">Register member with certification</button>
+                    <button id="cancel-member-edit" class="button-secondary" type="button" hidden>Cancel edit</button>
+                </div>
+                <p id="member-form-status" class="form-status" role="status" aria-live="polite"></p>
+            </form>
+
+            <p class="policy-note">A member with borrowing history cannot be deleted. Registration and certification assignment are saved together.</p>
+            <p id="member-status" class="list-status" role="status" aria-live="polite">Loading members...</p>
             <div id="member-list" class="data-grid"></div>
-            <div id="member-details" class="details"></div>
         </section>
 
-        <section>
-            <h2>Tools</h2>
-            <p id="tool-status" role="status">Loading tools...</p>
+        <section aria-labelledby="tools-heading">
+            <h2 id="tools-heading">Tools</h2>
+            <form id="tool-form" class="resource-form">
+                <h3 id="tool-form-heading">Add a tool</h3>
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="tool-id">Tool ID</label>
+                        <input id="tool-id" name="toolId" type="number" min="1" step="1" required>
+                        <small class="field-error" data-error-for="toolId"></small>
+                    </div>
+                    <div class="form-field">
+                        <label for="tool-name">Name</label>
+                        <input id="tool-name" name="name" type="text" maxlength="100" required>
+                        <small class="field-error" data-error-for="name"></small>
+                    </div>
+                    <div class="form-field">
+                        <label for="tool-category">Category</label>
+                        <input id="tool-category" name="category" type="text" maxlength="50" required>
+                        <small class="field-error" data-error-for="category"></small>
+                    </div>
+                    <div class="form-field">
+                        <label for="tool-purchase-date">Purchase date</label>
+                        <input id="tool-purchase-date" name="purchaseDate" type="date" required>
+                        <small class="field-error" data-error-for="purchaseDate"></small>
+                    </div>
+                    <div class="form-field">
+                        <label for="tool-location-code">Storage location</label>
+                        <select id="tool-location-code" name="locationCode" required>
+                            <option value="">Loading locations...</option>
+                        </select>
+                        <small class="field-error" data-error-for="locationCode"></small>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="submit">Create tool</button>
+                    <button id="cancel-tool-edit" class="button-secondary" type="button" hidden>Cancel edit</button>
+                </div>
+                <p id="tool-form-status" class="form-status" role="status" aria-live="polite"></p>
+            </form>
+
+            <p class="policy-note">A tool referenced by borrowing history cannot be deleted.</p>
+            <p id="tool-status" class="list-status" role="status" aria-live="polite">Loading tools...</p>
             <div id="tool-list" class="data-grid"></div>
-            <div id="tool-details" class="details"></div>
         </section>
 
-        <section>
-            <h2>Borrowing Records</h2>
-            <p id="borrowing-status" role="status">Loading borrowings...</p>
+        <section aria-labelledby="borrowings-heading">
+            <h2 id="borrowings-heading">Borrowing Records</h2>
+            <p id="borrowing-status" class="list-status" role="status" aria-live="polite">Loading borrowings...</p>
             <div id="borrowing-list" class="data-grid"></div>
         </section>
     </main>
